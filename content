@@ -1,0 +1,15 @@
+Write a code which do same thing in neovim lua
+
+(defun sib-log ()
+  (interactive)
+  (require 'markdown-mode)
+
+  (let ((buf (get-buffer-create "*sib*"))
+        (err (get-buffer-create "*sib-error*")))
+    (async-shell-command "sib log" ​​buf err)
+
+    (with-current-buffer buf
+      (markdown-mode)
+      (font-lock-ensure))
+
+    (pop-to-buffer buf)))
