@@ -1,1 +1,125 @@
-It seems work, but how I can verify that neovim recognizes it as a markdown file? Default neovim markdown syn-hl does basically nothing
+A buffer does not need a `.md` extension. Neovim recognizes it as Markdown if its buffer-local `filetype` is set to `markdown`.
+
+Check the current buffer with:
+
+```vim
+:setlocal filetype?
+```
+
+Expected output:
+
+```text
+  filetype=markdown
+```
+
+You can also check from Lua:
+
+```vim
+:lua print(vim.bo.filetype)
+```
+
+To see which autocommand set it:
+
+```vim
+:verbose setlocal filetype?
+```
+
+You can verify syntax highlighting with:
+
+```vim
+:syntax status
+```
+
+or inspect the highlight group under the cursor:
+
+```vim
+:Inspect
+```
+
+## Ensure the buffer is configured as Markdown
+
+Use this when creating the buffer:
+
+```lua
+local function get_buffer(name)
+  local bufnr = vim.fn.bufnr(name)
+
+  if bufnr == -1 then
+    bufnr = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_name(bufnr, name)
+  end
+
+  vim.bo[bufnr].buftype = "nofile"
+  vim.bo[bufnr].bufhidden = "hide"
+  vim.bo[bufnr].swapfile = false
+
+  -- This is the important option.
+  vim.bo[bufnr].filetype = "markdown"
+
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "" })
+
+  return bufnr
+end
+```
+
+`filetype` and `syntax` are different options:
+
+```vim
+:setlocal filetype=markdown
+:setlocal syntax=markdown
+```
+
+Normally setting `filetype=markdown` automatically causes Neovim's Markdown syntax to be loaded, provided filetype detection is enabled:
+
+```lua
+vim.cmd("filetype plugin indent on")
+vim.cmd("syntax enable")
+```
+
+## Built-in Markdown highlighting
+
+Neovim's built-in Markdown syntax highlighting is intentionally fairly basic. It may only visibly highlight headings, links, emphasis, code blocks, and similar constructs, depending on your colorscheme.
+
+For richer highlighting, use Tree-sitter.
+
+With `nvim-treesitter`, install the Markdown parser:
+
+```vim
+:TSInstall markdown
+```
+
+Then enable Tree-sitter highlighting:
+
+```lua
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "markdown",
+  callback = function(args)
+    vim.treesitter.start(args.buf, "markdown")
+  end,
+})
+```
+
+You can verify that Tree-sitter is active with:
+
+```vim
+:TSBufInfo
+```
+
+For older `nvim-treesitter` configurations, use:
+
+```lua
+require("nvim-treesitter.configs").setup({
+  ensure_installed = { "markdown", "markdown_inline" },
+  highlight = {
+    enable = true,
+  },
+})
+```
+
+If the buffer reports:
+
+```text
+filetype=markdown
+```
+
+but `:TSBufInfo` reports no parser, then Neovim recognizes the file correctly; only the Tree-sitter parser/highlighting is missing.
