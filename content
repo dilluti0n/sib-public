@@ -1,82 +1,37 @@
-```lua
--- Put this in init.lua or lua/sib.lua
+Why It puts unnecessary newline between metadata lines? Actual content line is not affected
 
-local function get_buffer(name)
-  local bufnr = vim.fn.bufnr(name)
+chain ba060aa633f59c6b1e22ad53d0062f4bdc877fb7
 
-  if bufnr == -1 then
-    bufnr = vim.api.nvim_create_buf(false, true)
-    vim.api.nvim_buf_set_name(bufnr, name)
-  end
+Role: user
 
-  vim.bo[bufnr].buftype = "nofile"
-  vim.bo[bufnr].bufhidden = "hide"
-  vim.bo[bufnr].swapfile = false
-  vim.bo[bufnr].modifiable = true
 
-  -- Clear previous output
-  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "" })
 
-  return bufnr
-end
+Write a code which do same thing in neovim lua
 
-local function append_output(bufnr, lines, state)
-  if not vim.api.nvim_buf_is_valid(bufnr) or not lines or #lines == 0 then
-    return
-  end
+(defun sib-log ()
+  (interactive)
+  (require 'markdown-mode)
 
-  if not state.started then
-    -- Replace the initial empty line
-    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
-    state.started = true
-  else
-    vim.api.nvim_buf_set_lines(bufnr, -1, -1, false, lines)
-  end
-end
+  (let ((buf (get-buffer-create "*sib*"))
+        (err (get-buffer-create "*sib-error*")))
+    (async-shell-command "sib log" ​​buf err)
 
-function SibLog()
-  local output_buf = get_buffer("*sib*")
-  local error_buf = get_buffer("*sib-error*")
+    (with-current-buffer buf
+      (markdown-mode)
+      (font-lock-ensure))
 
-  -- Equivalent to markdown-mode
-  vim.bo[output_buf].filetype = "markdown"
+    (pop-to-buffer buf)))
 
-  -- Equivalent to pop-to-buffer
-  vim.api.nvim_set_current_buf(output_buf)
 
-  local output_state = { started = false }
-  local error_state = { started = false }
 
-  vim.fn.jobstart({ "sib", "log" }, {
-    stdout_buffered = false,
-    stderr_buffered = false,
+---
 
-    on_stdout = vim.schedule_wrap(function(_, data)
-      append_output(output_buf, data, output_state)
-    end),
 
-    on_stderr = vim.schedule_wrap(function(_, data)
-      append_output(error_buf, data, error_state)
-    end),
+chain 5d6426bc228efa4af34efb380e4db3526f87f796
 
-    on_exit = vim.schedule_wrap(function(_, exit_code)
-      if exit_code ~= 0 then
-        vim.notify(
-          ("sib log exited with code %d"):format(exit_code),
-          vim.log.levels.ERROR
-        )
-      end
-    end),
-  })
-end
+Model: gpt-5.6-luna
 
-vim.api.nvim_create_user_command("SibLog", SibLog, {})
-```
+Role: assistant
 
-Run it with:
 
-```vim
-:SibLog
-```
 
-The command output is displayed in `*sib*` with Markdown syntax highlighting. Errors are sent to `*sib-error*`.
