@@ -1,15 +1,82 @@
-Write a code which do same thing in neovim lua
+```lua
+-- Put this in init.lua or lua/sib.lua
 
-(defun sib-log ()
-  (interactive)
-  (require 'markdown-mode)
+local function get_buffer(name)
+  local bufnr = vim.fn.bufnr(name)
 
-  (let ((buf (get-buffer-create "*sib*"))
-        (err (get-buffer-create "*sib-error*")))
-    (async-shell-command "sib log" ​​buf err)
+  if bufnr == -1 then
+    bufnr = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_name(bufnr, name)
+  end
 
-    (with-current-buffer buf
-      (markdown-mode)
-      (font-lock-ensure))
+  vim.bo[bufnr].buftype = "nofile"
+  vim.bo[bufnr].bufhidden = "hide"
+  vim.bo[bufnr].swapfile = false
+  vim.bo[bufnr].modifiable = true
 
-    (pop-to-buffer buf)))
+  -- Clear previous output
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "" })
+
+  return bufnr
+end
+
+local function append_output(bufnr, lines, state)
+  if not vim.api.nvim_buf_is_valid(bufnr) or not lines or #lines == 0 then
+    return
+  end
+
+  if not state.started then
+    -- Replace the initial empty line
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+    state.started = true
+  else
+    vim.api.nvim_buf_set_lines(bufnr, -1, -1, false, lines)
+  end
+end
+
+function SibLog()
+  local output_buf = get_buffer("*sib*")
+  local error_buf = get_buffer("*sib-error*")
+
+  -- Equivalent to markdown-mode
+  vim.bo[output_buf].filetype = "markdown"
+
+  -- Equivalent to pop-to-buffer
+  vim.api.nvim_set_current_buf(output_buf)
+
+  local output_state = { started = false }
+  local error_state = { started = false }
+
+  vim.fn.jobstart({ "sib", "log" }, {
+    stdout_buffered = false,
+    stderr_buffered = false,
+
+    on_stdout = vim.schedule_wrap(function(_, data)
+      append_output(output_buf, data, output_state)
+    end),
+
+    on_stderr = vim.schedule_wrap(function(_, data)
+      append_output(error_buf, data, error_state)
+    end),
+
+    on_exit = vim.schedule_wrap(function(_, exit_code)
+      if exit_code ~= 0 then
+        vim.notify(
+          ("sib log exited with code %d"):format(exit_code),
+          vim.log.levels.ERROR
+        )
+      end
+    end),
+  })
+end
+
+vim.api.nvim_create_user_command("SibLog", SibLog, {})
+```
+
+Run it with:
+
+```vim
+:SibLog
+```
+
+The command output is displayed in `*sib*` with Markdown syntax highlighting. Errors are sent to `*sib-error*`.
